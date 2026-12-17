@@ -1,23 +1,34 @@
 package com.secura.dnft.controller;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.util.MultiValueMap;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.secura.dnft.dao.DueAmountDetailsRepository;
 import com.secura.dnft.dao.FlatRepository;
 import com.secura.dnft.entity.DueAmountDetailsEntity;
 import com.secura.dnft.entity.Flat;
 import com.secura.dnft.entity.Profile;
+import com.secura.dnft.generic.bean.AtomTransactionResponse;
+import com.secura.dnft.generic.bean.AtomTransactionResponse.PayDetails;
 import com.secura.dnft.generic.bean.ErrorMessage;
 import com.secura.dnft.generic.bean.ErrorMessageCode;
 import com.secura.dnft.generic.bean.SecuraConstants;
@@ -29,8 +40,10 @@ import com.secura.dnft.request.response.ActionTransactionReviewWorkListRequest;
 import com.secura.dnft.request.response.CreateOtpRequest;
 import com.secura.dnft.request.response.CreateOtpResponse;
 import com.secura.dnft.request.response.CreateOtpResponsePublicAPI;
+import com.secura.dnft.request.response.CreateReceiptResponse;
 import com.secura.dnft.request.response.CreditNoteAvailableRequest;
 import com.secura.dnft.request.response.CreditNoteAvailableResponse;
+import com.secura.dnft.request.response.GenerateReceiptRequest;
 import com.secura.dnft.request.response.GenericHeader;
 import com.secura.dnft.request.response.GenericResponse;
 import com.secura.dnft.request.response.GetAllFlatsRequest;
@@ -53,6 +66,7 @@ import com.secura.dnft.request.response.PaymentGayewayPaymentDetailRequest;
 import com.secura.dnft.request.response.PaymentGayewayPaymentDetailResponse;
 import com.secura.dnft.request.response.PaymentGayewayProcessRefundRequest;
 import com.secura.dnft.request.response.PaymentGayewayProcessRefundResponse;
+import com.secura.dnft.request.response.PaymentTenderData;
 import com.secura.dnft.request.response.RejectTransactionWorkListRequest;
 import com.secura.dnft.request.response.TransactionResponseItem;
 import com.secura.dnft.request.response.ValidateOtpRequest;
@@ -68,6 +82,7 @@ import com.secura.dnft.service.GenericService;
 import com.secura.dnft.service.PaymentServices;
 import com.secura.dnft.service.ProfileServices;
 import com.secura.dnft.service.RazorPayPaymentServices;
+import com.secura.dnft.service.ReceiptServices;
 import com.secura.dnft.service.TransactionAndReportsService;
 import com.secura.dnft.service.WorklistService;
 
@@ -116,6 +131,10 @@ public class PublicApisController {
 
 	@Autowired
 	private CreditNoteInterface creditNoteInterface;
+	
+	@Autowired
+	ReceiptServices receiptServices;
+	
 
 	@PostMapping("/getFlatsPublic")
 	@CrossOrigin(origins = "*")
@@ -292,7 +311,10 @@ public class PublicApisController {
 			return false;
 		}
 		if(request.getFiles().isEmpty()) {
-			return false;
+			if(!request.getPaymentTenderDataList().get(0).getTenderName().equalsIgnoreCase(SecuraConstants.TENDER_ONLINE)) {
+				return false;
+			}
+			
 		}
 		if (!trimValue(request.getDueId()).equals(trimValue(request.getPaidDueDetails().getDueId()))) {
 			return false;
@@ -495,4 +517,157 @@ public class PublicApisController {
 		}
 		return response;
 	}
+	
+	
+	  @PostMapping(value = "/atom/return")	 
+	  @CrossOrigin(origins = "*")
+	    public ResponseEntity<Void> atomReturn(   @RequestParam MultiValueMap<String, String> formData) {
+		 try {
+			 ObjectMapper objectMapper = new ObjectMapper();
+              System.out.println("========== ATOM RETURN API HIT ==========");
+			 String merchId = formData.getFirst("merchId");
+			    String encData = formData.getFirst("encData");
+			    System.out.println(merchId + " "+ encData);
+			    String decryptedData = atomsPaymentServices.extractReturnURLlData(encData, merchId);
+			    System.out.println("Decrypted Data: " +decryptedData);
+			 
+
+			    AtomTransactionResponse response =
+			            objectMapper.readValue(decryptedData,
+			                    AtomTransactionResponse.class);
+			    
+			    PayDueRequest payDueRequest= createPaymentDueRequest(response);
+                paymentServices.payDues(payDueRequest);
+			    
+//			 URI redirectUri = URI.create(
+//				        "https://dnfaoa.org/payment-confirmation?ref=" + "SKIMBNB"
+//				    );
+			   
+			    
+//			 URI redirectUri = URI.create(
+//				        "https://dnfaoa.org/"
+//				    );
+			    URI redirectUri = URI.create(
+				        "http://localhost:5000/paymentconfirmation?data="+payDueRequest.getTransactionId()+"&aprmntId="+payDueRequest.getGenericHeader().getApartmentId()
+				    );
+
+                
+//			    URI redirectUri = UriComponentsBuilder
+//			            .fromUriString("http://localhost:5000/paymentconfirmation")
+//			            .queryParam("data", payDueRequest.getTransactionId())
+//			            .queryParam(
+//			                    "aprmntId",
+//			                    payDueRequest.getGenericHeader().getApartmentId())
+//			            .build()
+//			            .encode()
+//			            .toUri();
+//			    
+//			    String targetUrl = objectMapper.writeValueAsString(redirectUri.toString());
+//
+//			    String html = """
+//			            <!doctype html>
+//			            <html>
+//			            <head><meta charset="utf-8"><title>Payment Confirmation</title></head>
+//			            <body>
+//			              <p>Opening payment confirmation...</p>
+//			              <a id="confirmation-link" target="_blank" rel="noopener noreferrer">
+//			                Open payment confirmation
+//			              </a>
+//			              <script>
+//			                const target = %s;
+//			                document.getElementById('confirmation-link').href = target;
+//			                const opened = window.open(target, '_blank');
+//			                if (!opened) {
+//			                  document.body.insertAdjacentHTML(
+//			                    'afterbegin',
+//			                    '<p>Your browser blocked the new tab. Use the link below.</p>'
+//			                  );
+//			                }
+//			              </script>
+//			            </body>
+//			            </html>
+//			            """.formatted(targetUrl);
+			    
+//             return ResponseEntity.ok()
+//                    .contentType(MediaType.TEXT_HTML)
+//                                .body(html);
+			 return ResponseEntity
+			            .status(HttpStatus.SEE_OTHER) // HTTP 303
+			            .location(redirectUri)
+			            .build();
+			 
+			 
+		 } catch (Exception e) {
+			 return ResponseEntity
+		                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+		                .build();
+		 }
+	            }
+	  
+	  
+	  public PayDueRequest createPaymentDueRequest(AtomTransactionResponse response) {
+		  PayDueRequest payDueRequest= new PayDueRequest();
+		   
+		   String merchnatTransationId= response.getPayInstrument().getMerchDetails().getMerchTxnId();
+		    String[] parts = merchnatTransationId.split("-");
+		    
+		    String apartmentId=parts[1];
+		    String flatId=parts[2];
+		    String userId=parts[3];
+		    String securaTransactionId=parts[4];
+		    String paymentId=parts[5];
+		    GenericHeader genericHeader = new GenericHeader();
+		    genericHeader.setApartmentId(apartmentId);
+		    genericHeader.setFlatNo(flatId);
+		    genericHeader.setUserId(userId);
+		    
+		    PayDetails payDetais =response.getPayInstrument().getPayDetails();
+		    payDueRequest.setTransactionId(securaTransactionId);
+		    payDueRequest.setAmount(payDetais.getTotalAmount().toString());
+		    payDueRequest.setTransactionStatus(response.getPayInstrument().getResponseDetails().getMessage());
+		    payDueRequest.setPaymentId(paymentId);
+		    payDueRequest.setGenericHeader(genericHeader);
+		    List<PaymentTenderData> paymentTenderDataList = new ArrayList<>();
+		    PaymentTenderData paymentTenderData= new PaymentTenderData();
+		    paymentTenderData.setAmountPaid(response.getPayInstrument().getPayDetails().getAmount().toString());
+		    paymentTenderData.setTenderName(SecuraConstants.TENDER_ONLINE);
+		    paymentTenderDataList.add(paymentTenderData);
+		    payDueRequest.setPaymentTenderDataList(paymentTenderDataList);
+		    payDueRequest.setThirdPartyTransactionId(response.getPayInstrument().getPayDetails().getAtomTxnId().toString());
+		  return payDueRequest;
+		  
+	  }
+	  
+	  
+	  @GetMapping("/transactionConfirmation")
+	  public GetTransactionResponse transactionConfirmation(
+	          @RequestParam("trnId") String trnId,
+	          @RequestParam("aprmntId") String aprmntId) {
+
+		  GetTransactionRequest getTransactionRequest = new GetTransactionRequest();
+		  GenericHeader genericHeader = new GenericHeader();
+		  genericHeader.setApartmentId(aprmntId);
+		  getTransactionRequest.setGenericHeader(genericHeader);
+		  getTransactionRequest.setTransactionId(trnId);
+	      // Add your transaction confirmation logic here
+		  GetTransactionResponse getTransactionResponse=transactionAndReportsService.getTransaction(getTransactionRequest);
+		  GenerateReceiptRequest generateReceiptRequest = new GenerateReceiptRequest();
+		  generateReceiptRequest.setGenericHeader(genericHeader);
+		  generateReceiptRequest.setReceiptNumber(getTransactionResponse.getTransactionList().get(0).getReceiptNumber());
+		  try {
+			  CreateReceiptResponse createReceiptResponse=receiptServices.generateReceipt(generateReceiptRequest);
+			  
+			  if(null!=createReceiptResponse) {
+				  getTransactionResponse.setReceipt(createReceiptResponse.getReceipt());
+			  }
+		} catch (Exception e) {
+			// TODO Auto-generated catch block
+			e.printStackTrace();
+		}
+		  return getTransactionResponse;
+		  
+	  }
+	  
+
+	  
 }

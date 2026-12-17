@@ -55,4 +55,96 @@ public class ProfileAccount {
     @UpdateTimestamp
     @Column(name = "lst_updt_on")
     private LocalDateTime lstUpdtOn;
+
+	public String getProfileId() {
+		return profileId;
+	}
+
+	public void setProfileId(String profileId) {
+		this.profileId = profileId;
+	}
+
+	public String getApartmentId() {
+		return apartmentId;
+	}
+
+	public void setApartmentId(String apartmentId) {
+		this.apartmentId = apartmentId;
+	}
+
+	public String getPosition() {
+		return position;
+	}
+
+	public void setPosition(String position) {
+		this.position = position;
+	}
+
+	public String getRole() {
+		return role;
+	}
+
+	public void setRole(String role) {
+		this.role = role;
+	}
+
+	public String getJobeposition() {
+		return jobeposition;
+	}
+
+	public void setJobeposition(String jobeposition) {
+		this.jobeposition = jobeposition;
+	}
+
+	public String getFlatId() {
+		return flatId;
+	}
+
+	public void setFlatId(String flatId) {
+		this.flatId = flatId;
+	}
+
+	public String getStatus() {
+		return status;
+	}
+
+	public void setStatus(String status) {
+		this.status = status;
+	}
+
+	public LocalDateTime getCreatedOn() {
+		return createdOn;
+	}
+
+	public void setCreatedOn(LocalDateTime createdOn) {
+		this.createdOn = createdOn;
+	}
+
+	public String getCreateBy() {
+		return createBy;
+	}
+
+	public void setCreateBy(String createBy) {
+		this.createBy = createBy;
+	}
+
+	public String getLastUpdtBy() {
+		return lastUpdtBy;
+	}
+
+	public void setLastUpdtBy(String lastUpdtBy) {
+		this.lastUpdtBy = lastUpdtBy;
+	}
+
+	public LocalDateTime getLstUpdtOn() {
+		return lstUpdtOn;
+	}
+
+	public void setLstUpdtOn(LocalDateTime lstUpdtOn) {
+		this.lstUpdtOn = lstUpdtOn;
+	}
+    
+    
+    
+    
 }

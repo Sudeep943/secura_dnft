@@ -33,7 +33,7 @@ public interface ErrorMessage {
 	public final String ERR_MESSAGE_28=" Error While Fetching Profile" ;
 	public final String ERR_MESSAGE_29="New Profile Detected. Pleae Enter the 4 digit OTP Sent to Resgitered Mobile No." ;
 	public final String ERR_MESSAGE_30="OTP Verified !! Please Enter New Password" ;
-	public final String ERR_MESSAGE_31="Wrong Credential" ;
+	public final String ERR_MESSAGE_31="Wrong Credential. Please Try Again With Correct Credentials" ;
 	public final String ERR_MESSAGE_32="Old Password Doesn't Match" ;
 	public final String ERR_MESSAGE_33="Service Exception Occured" ;
 	public final String ERR_MESSAGE_34="Error In Fetching Upcoming Booking" ;
@@ -67,6 +67,14 @@ public interface ErrorMessage {
 	public final String ERR_MESSAGE_62="Please Provide Credit Note Details" ;
 	public final String ERR_MESSAGE_63="OTP details are required for Credit Note payment. Please provide valid OTP, OTP ID and Session ID." ;
 	public final String ERR_MESSAGE_64="Credit Note remaining balance is insufficient to cover the requested tender amount." ;
+	public final String ERR_MESSAGE_65="No Accounts Found With this User Id" ;
+	public final String ERR_MESSAGE_66="Please Select The Requried Login User" ;
+	public final String ERR_MESSAGE_67="Please Enter Credentials to Login" ;
+	public final String ERR_MESSAGE_68="Email Id Not Present For The Profile. Connect To Your Administration for Registering Email" ;
+	public final String ERR_MESSAGE_69="You Account Is Locked. Please Connect to Your Administration" ;
+	public final String ERR_MESSAGE_70="Please Enter The OTP Shared in Mail" ;
+	public final String ERR_MESSAGE_71="Error in Signing Out. PLease Try Again Later" ;
+	public final String ERR_MESSAGE_72="Enter OTP To Login" ;
 
 	
 }

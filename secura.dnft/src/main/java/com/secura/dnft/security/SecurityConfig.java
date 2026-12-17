@@ -20,7 +20,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
 	
-    private final JwtFilter jwtFilter;
+    private final JwtFilterService jwtFilter;
 
 //    public SecurityConfig(JwtFilter jwtFilter) {
 //        this.jwtFilter = jwtFilter;
@@ -37,9 +37,11 @@ public class SecurityConfig {
 //	  
 //	  return http.build(); }
 //	
-    public SecurityConfig(JwtFilter jwtFilter) {
+    public SecurityConfig(JwtFilterService jwtFilter) {
         this.jwtFilter = jwtFilter;
     }
+    
+    
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -54,6 +56,7 @@ public class SecurityConfig {
                 .requestMatchers("/", "/auth/**").permitAll()
                 .requestMatchers("/attendance/**").permitAll()
                 .requestMatchers("/publicapis/**").permitAll()
+                .requestMatchers("/transactionAndReports/**").permitAll()
                 .requestMatchers("/email/**").permitAll()
                 .anyRequest().authenticated()
             )
@@ -61,9 +64,55 @@ public class SecurityConfig {
 
         return http.build();
     }
-
+//
+//    @Bean
+//    public CorsConfigurationSource corsConfigurationSource() {
+//        CorsConfiguration config = new CorsConfiguration();
+//
+//        config.setAllowedOrigins(List.of(
+//            "https://securadnftflutterui-production.up.railway.app",
+//            "http://localhost:3000",
+//            "http://localhost:5000",
+//            "http://localhost:8080",
+//            "http://localhost:61404",
+//            "https://secura-web-519f5.web.app",
+//            "https://dnfaoa.org",
+//            "https://www.dnfaoa.org",
+//            "https://securadnft-api-380953428736.asia-south1.run.app"        ));
+//
+//        config.setAllowedMethods(List.of(
+//            "GET", "POST", "PUT", "DELETE", "OPTIONS"
+//        ));
+//
+//        config.setAllowedHeaders(List.of(
+//            "Authorization",
+//            "Content-Type",
+//            "Accept",
+//            "Origin",
+//            "X-Requested-With"
+//        ));
+//
+//        config.setExposedHeaders(List.of(
+//            "Authorization"
+//        ));
+//
+//        config.setAllowCredentials(true);
+//
+//        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+//        source.registerCorsConfiguration("/**", config);
+//        return source;
+//    }
+//    
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
+        // 1. Dedicated CORS rule ONLY for Atom payment gateway return/callback (handles Origin: null)
+        CorsConfiguration atomConfig = new CorsConfiguration();
+        atomConfig.setAllowedOrigins(List.of("*"));
+        atomConfig.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        atomConfig.setAllowedHeaders(List.of("*"));
+        atomConfig.setAllowCredentials(false);
+
+        // 2. Your existing CORS config — completely unchanged
         CorsConfiguration config = new CorsConfiguration();
 
         config.setAllowedOrigins(List.of(
@@ -97,6 +146,7 @@ public class SecurityConfig {
         config.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/publicapis/atom/**", atomConfig); // Must be registered FIRST
         source.registerCorsConfiguration("/**", config);
         return source;
     }

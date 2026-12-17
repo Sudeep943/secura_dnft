@@ -1,6 +1,6 @@
 package com.secura.dnft.request.response;
 
-public class GetWorkListsRequest {
+public class GetWorkListsRequest{
 
 	private GenericHeader genericHeader;
 	private String worklistId;

@@ -9,6 +9,7 @@ import com.secura.dnft.request.response.CreateProfileRequest;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 @Entity
@@ -69,6 +70,16 @@ public class Profile {
     
     @Column(name = "profile_kind")
     private String profileKind;
+    
+    @Column(name = "otp_login", nullable = false, columnDefinition = "boolean default false")
+    private Boolean otpLogin = Boolean.FALSE;
+
+    @PrePersist
+    public void prePersist() {
+        if (this.otpLogin == null) {
+            this.otpLogin = Boolean.FALSE;
+        }
+    }
     
 
     public String getPrfl_access() {
@@ -211,8 +222,17 @@ public class Profile {
     public void setPrflOthrAdrss(String prflOthrAdrss) {
         this.prflOthrAdrss = prflOthrAdrss;
     }
+    
 
-    public Profile(CreateProfileRequest request, String profileId,String acoountDetails,String primaryAddress,String otherAddress) {
+	public Boolean isOtpLogin() {
+		return otpLogin;
+	}
+
+	public void setOtpLogin(Boolean otpLogin) {
+		this.otpLogin = otpLogin;
+	}
+
+	public Profile(CreateProfileRequest request, String profileId,String acoountDetails,String primaryAddress,String otherAddress) {
     	this.prflId =profileId;
         this.prflAcountDetails=acoountDetails;
         this.gender=request.getGender();

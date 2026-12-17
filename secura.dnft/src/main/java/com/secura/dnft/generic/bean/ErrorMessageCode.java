@@ -66,6 +66,16 @@ public interface ErrorMessageCode {
 	public final String ERR_MESSAGE_62="ERR_MESSAGE_62" ;
 	public final String ERR_MESSAGE_63="ERR_MESSAGE_63" ;
 	public final String ERR_MESSAGE_64="ERR_MESSAGE_64" ;
+	public final String ERR_MESSAGE_65="ERR_MESSAGE_65" ;
+	public final String ERR_MESSAGE_66="ERR_MESSAGE_66" ;
+	public final String ERR_MESSAGE_67="ERR_MESSAGE_67" ;
+	public final String ERR_MESSAGE_68="ERR_MESSAGE_68" ;
+	public final String ERR_MESSAGE_69="ERR_MESSAGE_69" ;
+	public final String ERR_MESSAGE_70="ERR_MESSAGE_70" ;
+	public final String ERR_MESSAGE_71="ERR_MESSAGE_71" ;
+	public final String ERR_MESSAGE_72="ERR_MESSAGE_72" ;
+
+
 
 
 }

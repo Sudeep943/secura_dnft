@@ -65,6 +65,11 @@ public interface SuccessMessage {
 	public final String SUCC_MESSAGE_63="Credit Note Redeemed Successfully" ;
 	public final String SUCC_MESSAGE_64="Payment Details Fetched Successfully" ;
 	public final String SUCC_MESSAGE_65="No Payment Details Found" ;
+	public final String SUCC_MESSAGE_66="Login Successful" ;
+	public final String SUCC_MESSAGE_67="SignOut Successful" ;
+
+
+	
 
 
 

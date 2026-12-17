@@ -10,7 +10,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ProfileAccountId implements Serializable {
-    private static final long serialVersionUID = 1L;
+    public ProfileAccountId(String profileId2, String apartmentId2) {
+		// TODO Auto-generated constructor stub
+	}
+	private static final long serialVersionUID = 1L;
 
     private String profileId;
     private String apartmentId;
