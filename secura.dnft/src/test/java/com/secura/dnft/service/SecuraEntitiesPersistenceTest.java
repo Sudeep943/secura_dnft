@@ -59,6 +59,20 @@ class SecuraEntitiesPersistenceTest {
     @Autowired private EntityManager entityManager;
 
     @Test
+    void persistsStringProfileListsForEachApartment() {
+        SecuraWorkListConfig config = new SecuraWorkListConfig();
+        config.setApartmentId("A1");
+        config.setWorklistType("review");
+        config.setAssignedProfilesList(List.of("P1", "P2"));
+        configs.saveAndFlush(config);
+        entityManager.clear();
+
+        SecuraWorkListConfig saved = configs.findById(new SecuraWorkListConfigId("A1", "review")).orElseThrow();
+        assertEquals(List.of("P1", "P2"), saved.getAssignedProfilesList());
+        assertTrue(configs.findById(new SecuraWorkListConfigId("A2", "review")).isEmpty());
+    }
+
+    @Test
     void persistsCompositeKeysJsonAndEntityFields() {
         SecuraWorkListConfig config = new SecuraWorkListConfig();
         config.setApartmentId("A1");

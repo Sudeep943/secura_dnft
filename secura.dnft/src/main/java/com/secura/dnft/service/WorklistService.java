@@ -6,25 +6,32 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.secura.dnft.bean.WorklistAssignmentFlow;
 import com.secura.dnft.dao.DueAmountDetailsRepository;
 import com.secura.dnft.dao.FlatRepository;
 import com.secura.dnft.dao.PaymentRepository;
+import com.secura.dnft.dao.SecuraWorkListConfigRepository;
 import com.secura.dnft.dao.TransDueDetailsRepository;
 import com.secura.dnft.dao.TransactionRepository;
 import com.secura.dnft.dao.WorklistRepository;
 import com.secura.dnft.entity.DueAmountDetailsEntity;
 import com.secura.dnft.entity.Flat;
 import com.secura.dnft.entity.PaymentEntity;
+import com.secura.dnft.entity.SecuraWorkListConfig;
+import com.secura.dnft.entity.SecuraWorkListConfigId;
 import com.secura.dnft.entity.TransDueDetailsEntityId;
 import com.secura.dnft.entity.Transaction;
 import com.secura.dnft.entity.Worklist;
@@ -35,10 +42,14 @@ import com.secura.dnft.generic.bean.SuccessMessage;
 import com.secura.dnft.generic.bean.SuccessMessageCode;
 import com.secura.dnft.request.response.ActionTransactionReviewWorkListRequest;
 import com.secura.dnft.request.response.CreditNoteDetails;
+import com.secura.dnft.request.response.ConfigureWorklistRequest;
+import com.secura.dnft.request.response.ConfigureWorklistResponse;
 import com.secura.dnft.request.response.GenericHeader;
 import com.secura.dnft.request.response.GenericResponse;
 import com.secura.dnft.request.response.GetWorkListsRequest;
 import com.secura.dnft.request.response.GetWorkListsResponse;
+import com.secura.dnft.request.response.GetWorklistAssignedProfileListRequest;
+import com.secura.dnft.request.response.GetWorklistAssignedProfileListResponse;
 import com.secura.dnft.request.response.IssueCreditNoteRequest;
 import com.secura.dnft.request.response.PaymentTenderData;
 import com.secura.dnft.security.BusinessException;
@@ -48,6 +59,7 @@ import jakarta.persistence.EntityNotFoundException;
 @Service
 public class WorklistService {
 
+	private static final Logger LOGGER = LoggerFactory.getLogger(WorklistService.class);
 	private static final String WORKLISTS_FOUND_MESSAGE = "Worklists fetched successfully";
 	private static final String WORKLISTS_FOUND_MESSAGE_CODE = "WORKLISTS_FETCHED";
 	private static final String NO_WORKLISTS_FOUND_MESSAGE = "No worklists found";
@@ -86,6 +98,79 @@ public class WorklistService {
 
 	@Autowired
 	private TransDueDetailsRepository transDueDetailsRepository;
+
+	@Autowired
+	private SecuraWorkListConfigRepository workListConfigRepository;
+
+	@Transactional
+	public ConfigureWorklistResponse configureWorklist(ConfigureWorklistRequest request) {
+		GenericHeader header = request != null ? request.getGenericHeader() : null;
+		String userId = header != null ? header.getUserId() : null;
+		String apartmentId = requireConfigApartmentId(header);
+		Map<String, List<String>> assignments = request.getWorkListAssignmentConfig();
+		if (assignments == null || assignments.isEmpty() || assignments.entrySet().stream().anyMatch(entry ->
+				!hasText(entry.getKey()) || entry.getValue() == null
+						|| entry.getValue().stream().anyMatch(profileId -> !hasText(profileId)))) {
+			LOGGER.warn("Invalid worklist assignment configuration for userId={} apartmentId={}", userId, apartmentId);
+			throw new IllegalArgumentException("Worklist assignment configuration must contain valid types and profile IDs");
+		}
+
+		LOGGER.info("Configuring {} worklist types for userId={} apartmentId={}", assignments.size(), userId, apartmentId);
+		for (Map.Entry<String, List<String>> assignment : assignments.entrySet()) {
+			SecuraWorkListConfigId id = new SecuraWorkListConfigId(apartmentId, assignment.getKey());
+			SecuraWorkListConfig config = workListConfigRepository.findById(id).orElseGet(() -> {
+				SecuraWorkListConfig newConfig = new SecuraWorkListConfig();
+				newConfig.setApartmentId(apartmentId);
+				newConfig.setWorklistType(assignment.getKey());
+				return newConfig;
+			});
+			config.setAssignedProfilesList(new ArrayList<>(assignment.getValue()));
+			config.setLastUpdatedBy(userId);
+			workListConfigRepository.save(config);
+		}
+		LOGGER.info("Configured worklist assignments for userId={} apartmentId={}", userId, apartmentId);
+		ConfigureWorklistResponse response = new ConfigureWorklistResponse();
+		response.setMessage("Worklist assignments configured successfully");
+		response.setMessageCode("WORKLIST_ASSIGNMENTS_CONFIGURED");
+		return response;
+	}
+
+	@Transactional(readOnly = true)
+	public GetWorklistAssignedProfileListResponse getWorklistAssignedProfileList(
+			GetWorklistAssignedProfileListRequest request) {
+		GenericHeader header = request != null ? request.getGenericHeader() : null;
+		String userId = header != null ? header.getUserId() : null;
+		String apartmentId = requireConfigApartmentId(header);
+		String worklistType = request.getWorklistType();
+		if (!hasText(worklistType)) {
+			LOGGER.warn("Missing worklist type for userId={} apartmentId={}", userId, apartmentId);
+			throw new IllegalArgumentException("Worklist type is required");
+		}
+		LOGGER.info("Fetching assigned profiles for userId={} apartmentId={} worklistType={}",
+				userId, apartmentId, worklistType);
+		SecuraWorkListConfig config = workListConfigRepository.findById(new SecuraWorkListConfigId(apartmentId, worklistType))
+				.orElseThrow(() -> new EntityNotFoundException("Worklist configuration not found"));
+		List<Object> storedProfiles = config.getAssignedProfilesList();
+		if (storedProfiles == null || storedProfiles.stream().anyMatch(profile -> !(profile instanceof String))) {
+			LOGGER.error("Invalid assigned profiles for userId={} apartmentId={} worklistType={}",
+					userId, apartmentId, worklistType);
+			throw new IllegalStateException("Worklist assigned profiles must be a list of strings");
+		}
+		GetWorklistAssignedProfileListResponse response = new GetWorklistAssignedProfileListResponse();
+		response.setAssignedProfilesList(storedProfiles.stream().map(String.class::cast).collect(Collectors.toList()));
+		response.setMessage("Worklist assigned profiles fetched successfully");
+		response.setMessageCode("WORKLIST_ASSIGNED_PROFILES_FETCHED");
+		return response;
+	}
+
+	private String requireConfigApartmentId(GenericHeader header) {
+		if (header == null || !hasText(header.getApartmentId())) {
+			LOGGER.warn("Missing apartment ID in worklist configuration request for userId={}",
+					header != null ? header.getUserId() : null);
+			throw new IllegalArgumentException("Apartment ID is required");
+		}
+		return header.getApartmentId();
+	}
 
 	public Worklist createTransactionReviewWorklist(String transactionId, GenericHeader genericHeader) throws BusinessException {
 		LocalDateTime now = LocalDateTime.now();
