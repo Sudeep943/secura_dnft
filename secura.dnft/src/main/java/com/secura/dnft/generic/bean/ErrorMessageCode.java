@@ -75,6 +75,9 @@ public interface ErrorMessageCode {
 	public final String ERR_MESSAGE_71="ERR_MESSAGE_71" ;
 	public final String ERR_MESSAGE_72="ERR_MESSAGE_72" ;
 	public final String ERR_MESSAGE_73="ERR_MESSAGE_73" ;
+	public final String ERR_MESSAGE_74="ERR_MESSAGE_74" ;
+	public final String ERR_MESSAGE_75="ERR_MESSAGE_75" ;
+	public final String ERR_MESSAGE_76="ERR_MESSAGE_76" ;
 
 
 

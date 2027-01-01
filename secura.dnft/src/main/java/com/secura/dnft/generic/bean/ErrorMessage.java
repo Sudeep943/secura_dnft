@@ -76,6 +76,9 @@ public interface ErrorMessage {
 	public final String ERR_MESSAGE_71="Error in Signing Out. PLease Try Again Later" ;
 	public final String ERR_MESSAGE_72="Enter OTP To Login" ;
 	public final String ERR_MESSAGE_73="Worklist Is Completed. No Further Action Can be Done On It" ;
+		public final String ERR_MESSAGE_74="Please Provide Exactly One Payment Id In Request" ;
+		public final String ERR_MESSAGE_75="Payment Details Not Found" ;
+		public final String ERR_MESSAGE_76="Unable To Fetch Defaulter Details. Please Try Again Later" ;
 
 	
 }
