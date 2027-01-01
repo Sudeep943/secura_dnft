@@ -75,6 +75,7 @@ public interface ErrorMessage {
 	public final String ERR_MESSAGE_70="Please Enter The OTP Shared in Mail" ;
 	public final String ERR_MESSAGE_71="Error in Signing Out. PLease Try Again Later" ;
 	public final String ERR_MESSAGE_72="Enter OTP To Login" ;
+	public final String ERR_MESSAGE_73="Worklist Is Completed. No Further Action Can be Done On It" ;
 
 	
 }

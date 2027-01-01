@@ -1,5 +1,6 @@
 package com.secura.dnft.controller;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,13 +14,19 @@ import com.secura.dnft.generic.bean.ErrorMessage;
 import com.secura.dnft.generic.bean.ErrorMessageCode;
 import com.secura.dnft.generic.bean.SecuraConstants;
 import com.secura.dnft.request.response.ActionTransactionReviewWorkListRequest;
+import com.secura.dnft.request.response.ConfigureWorklistRequest;
+import com.secura.dnft.request.response.ConfigureWorklistResponse;
 import com.secura.dnft.request.response.GenericResponse;
+import com.secura.dnft.request.response.GetAllWorklistTypeRquest;
 import com.secura.dnft.request.response.GetTransactionRequest;
 import com.secura.dnft.request.response.GetTransactionResponse;
 import com.secura.dnft.request.response.GetWorkListsRequest;
 import com.secura.dnft.request.response.GetWorkListsResponse;
+import com.secura.dnft.request.response.GetWorklistAssignedProfileListRequest;
+import com.secura.dnft.request.response.GetWorklistAssignedProfileListResponse;
 import com.secura.dnft.request.response.RejectTransactionWorkListRequest;
 import com.secura.dnft.request.response.TransactionResponseItem;
+import com.secura.dnft.security.BusinessException;
 import com.secura.dnft.service.TransactionAndReportsService;
 import com.secura.dnft.service.WorklistService;
 
@@ -30,6 +37,8 @@ public class WorklistController {
 
 	@Autowired
 	private WorklistService worklistService;
+	
+	
 	
 	@Autowired
 	TransactionAndReportsService transactionAndReportsService;
@@ -54,7 +63,12 @@ public class WorklistController {
 		GenericResponse response = new GenericResponse();
 		try {
 			return worklistService.actionTransactionReviewWorkList(request);
-		} catch (Exception e) {
+		}
+		catch (BusinessException e) {
+			response.setMessage(e.getErrorMessage());
+			response.setMessageCode(e.getErrorMessageCode());
+		}
+		catch (Exception e) {
 			e.printStackTrace();
 			response.setMessage(ErrorMessage.ERR_MESSAGE_33);
 			response.setMessageCode(ErrorMessageCode.ERR_MESSAGE_33);
@@ -89,4 +103,45 @@ public class WorklistController {
 		}
 		return response;
 	}
+	
+	@PostMapping("/configureWorklist")
+	@CrossOrigin(origins = "*")
+	public ConfigureWorklistResponse configureWorklist(@RequestBody ConfigureWorklistRequest request) {
+		ConfigureWorklistResponse response = new ConfigureWorklistResponse();
+		try {
+			return worklistService.configureWorklist(request);
+		} catch (Exception e) {
+			e.printStackTrace();
+			response.setMessage(ErrorMessage.ERR_MESSAGE_33);
+			response.setMessageCode(ErrorMessageCode.ERR_MESSAGE_33);
+		}
+		return response;
+	}
+	
+	@PostMapping("/getWorklistAssignedProfileList")
+	@CrossOrigin(origins = "*")
+	public GetWorklistAssignedProfileListResponse getWorklistAssignedProfileList(@RequestBody GetWorklistAssignedProfileListRequest request) {
+		GetWorklistAssignedProfileListResponse response = new GetWorklistAssignedProfileListResponse();
+		try {
+			return worklistService.getWorklistAssignedProfileList(request);
+		} catch (Exception e) {
+			e.printStackTrace();
+			response.setMessage(ErrorMessage.ERR_MESSAGE_33);
+			response.setMessageCode(ErrorMessageCode.ERR_MESSAGE_33);
+		}
+		return response;
+	}
+	
+	@PostMapping("/getAllWorklistType")
+	@CrossOrigin(origins = "*")
+	public  List<String> getAllWorklistType(@RequestBody GetAllWorklistTypeRquest request) {
+		try {
+			return worklistService.getAllWorklistType(request);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		return null;
+	}
+	
+	
 }

@@ -13,8 +13,6 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
-@Getter
-@Setter
 @Entity
 @Table(name = "secura_worklist_assigned")
 @IdClass(SecuraWorkListAssignedId.class)
@@ -47,4 +45,70 @@ public class SecuraWorkListAssigned {
 
     @Column(name = "lst_updt_usr")
     private String lastUpdatedBy;
+
+	public String getApartmentId() {
+		return apartmentId;
+	}
+
+	public void setApartmentId(String apartmentId) {
+		this.apartmentId = apartmentId;
+	}
+
+	public String getWorklistId() {
+		return worklistId;
+	}
+
+	public void setWorklistId(String worklistId) {
+		this.worklistId = worklistId;
+	}
+
+	public String getProfileId() {
+		return profileId;
+	}
+
+	public void setProfileId(String profileId) {
+		this.profileId = profileId;
+	}
+
+	public String getType() {
+		return type;
+	}
+
+	public void setType(String type) {
+		this.type = type;
+	}
+
+	public LocalDateTime getCreatedAt() {
+		return createdAt;
+	}
+
+	public void setCreatedAt(LocalDateTime createdAt) {
+		this.createdAt = createdAt;
+	}
+
+	public String getCreatedBy() {
+		return createdBy;
+	}
+
+	public void setCreatedBy(String createdBy) {
+		this.createdBy = createdBy;
+	}
+
+	public LocalDateTime getLastUpdatedAt() {
+		return lastUpdatedAt;
+	}
+
+	public void setLastUpdatedAt(LocalDateTime lastUpdatedAt) {
+		this.lastUpdatedAt = lastUpdatedAt;
+	}
+
+	public String getLastUpdatedBy() {
+		return lastUpdatedBy;
+	}
+
+	public void setLastUpdatedBy(String lastUpdatedBy) {
+		this.lastUpdatedBy = lastUpdatedBy;
+	}
+    
+    
 }

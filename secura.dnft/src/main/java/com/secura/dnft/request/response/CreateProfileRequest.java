@@ -8,7 +8,7 @@ import com.secura.dnft.generic.bean.Name;
 
 public class CreateProfileRequest {
 	
-	private GenericHeader header;
+	private GenericHeader genericHeader;
 	private Name profileName;
     private String profileFlatNo;
     private ContactDetails contact;
@@ -45,11 +45,11 @@ public class CreateProfileRequest {
 	public void setProfileDob(Date profileDob) {
 		this.profileDob = profileDob;
 	}
-	public GenericHeader getHeader() {
-		return header;
+	public GenericHeader getGenericHeader() {
+		return genericHeader;
 	}
-	public void setHeader(GenericHeader header) {
-		this.header = header;
+	public void setGenericHeader(GenericHeader genericHeader) {
+		this.genericHeader = genericHeader;
 	}
 	public Name getProfileName() {
 		return profileName;

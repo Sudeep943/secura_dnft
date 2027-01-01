@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -11,10 +12,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,8 @@ import com.secura.dnft.bean.WorklistAssignmentFlow;
 import com.secura.dnft.dao.DueAmountDetailsRepository;
 import com.secura.dnft.dao.FlatRepository;
 import com.secura.dnft.dao.PaymentRepository;
+import com.secura.dnft.dao.ProfileRepository;
+import com.secura.dnft.dao.SecuraWorkListAssignedRepository;
 import com.secura.dnft.dao.SecuraWorkListConfigRepository;
 import com.secura.dnft.dao.TransDueDetailsRepository;
 import com.secura.dnft.dao.TransactionRepository;
@@ -30,6 +34,7 @@ import com.secura.dnft.dao.WorklistRepository;
 import com.secura.dnft.entity.DueAmountDetailsEntity;
 import com.secura.dnft.entity.Flat;
 import com.secura.dnft.entity.PaymentEntity;
+import com.secura.dnft.entity.SecuraWorkListAssigned;
 import com.secura.dnft.entity.SecuraWorkListConfig;
 import com.secura.dnft.entity.SecuraWorkListConfigId;
 import com.secura.dnft.entity.TransDueDetailsEntityId;
@@ -37,15 +42,17 @@ import com.secura.dnft.entity.Transaction;
 import com.secura.dnft.entity.Worklist;
 import com.secura.dnft.generic.bean.ErrorMessage;
 import com.secura.dnft.generic.bean.ErrorMessageCode;
+import com.secura.dnft.generic.bean.Name;
 import com.secura.dnft.generic.bean.SecuraConstants;
 import com.secura.dnft.generic.bean.SuccessMessage;
 import com.secura.dnft.generic.bean.SuccessMessageCode;
 import com.secura.dnft.request.response.ActionTransactionReviewWorkListRequest;
-import com.secura.dnft.request.response.CreditNoteDetails;
 import com.secura.dnft.request.response.ConfigureWorklistRequest;
 import com.secura.dnft.request.response.ConfigureWorklistResponse;
+import com.secura.dnft.request.response.CreditNoteDetails;
 import com.secura.dnft.request.response.GenericHeader;
 import com.secura.dnft.request.response.GenericResponse;
+import com.secura.dnft.request.response.GetAllWorklistTypeRquest;
 import com.secura.dnft.request.response.GetWorkListsRequest;
 import com.secura.dnft.request.response.GetWorkListsResponse;
 import com.secura.dnft.request.response.GetWorklistAssignedProfileListRequest;
@@ -101,6 +108,12 @@ public class WorklistService {
 
 	@Autowired
 	private SecuraWorkListConfigRepository workListConfigRepository;
+	
+	@Autowired
+	private ProfileRepository profileRepository;
+	
+	@Autowired
+	SecuraWorkListAssignedRepository securaWorkListAssignedRepository;
 
 	@Transactional
 	public ConfigureWorklistResponse configureWorklist(ConfigureWorklistRequest request) {
@@ -124,7 +137,8 @@ public class WorklistService {
 				newConfig.setWorklistType(assignment.getKey());
 				return newConfig;
 			});
-			config.setAssignedProfilesList(new ArrayList<>(assignment.getValue()));
+			List<String> assignedProfileIds=assignment.getValue().stream().map(prflName->extractProfileIDFromConfigureRequest(prflName)).collect(Collectors.toList());
+			config.setAssignedProfilesList(new ArrayList<>(assignedProfileIds));
 			config.setLastUpdatedBy(userId);
 			workListConfigRepository.save(config);
 		}
@@ -133,6 +147,19 @@ public class WorklistService {
 		response.setMessage("Worklist assignments configured successfully");
 		response.setMessageCode("WORKLIST_ASSIGNMENTS_CONFIGURED");
 		return response;
+	}
+	
+	public String extractProfileIDFromConfigureRequest(String input) {
+	    if (input == null) {
+	        return null;
+	    }
+	    int start = input.indexOf('(');
+	    int end = input.indexOf(')', start + 1);
+	    
+	    if (start != -1 && end != -1) {
+	        return input.substring(start + 1, end).trim();
+	    }
+	    return null; // or return "" depending on what you prefer when no brackets exist
 	}
 
 	@Transactional(readOnly = true)
@@ -158,9 +185,23 @@ public class WorklistService {
 		}
 		GetWorklistAssignedProfileListResponse response = new GetWorklistAssignedProfileListResponse();
 		response.setAssignedProfilesList(storedProfiles.stream().map(String.class::cast).collect(Collectors.toList()));
-		response.setMessage("Worklist assigned profiles fetched successfully");
-		response.setMessageCode("WORKLIST_ASSIGNED_PROFILES_FETCHED");
+		Name name = new Name();
+		response.setAssignedProfilesList(response.getAssignedProfilesList().stream().map(nm->Name.toStringWithProfileID(nm, name, profileRepository, genericService)).collect(Collectors.toList()));
+		if(null== response.getAssignedProfilesList() && response.getAssignedProfilesList().isEmpty())
+		{
+			response.setMessage("No assignee For the Selected Worklist assigned profiles fetched successfully");
+		}
+		
+		response.setMessage(SuccessMessage.SUCC_MESSAGE_68);
+		response.setMessageCode(SuccessMessageCode.SUCC_MESSAGE_68);
 		return response;
+	}
+	
+	@Transactional(readOnly = true)
+	public List<String> getAllWorklistType(GetAllWorklistTypeRquest request) {
+		List<SecuraWorkListConfig>securaWorkListConfig= workListConfigRepository.findByApartmentId(request.getGenericHeader().getApartmentId());
+		List<String> worklistTypesList=securaWorkListConfig.stream().map(wl->wl.getWorklistType()).collect(Collectors.toList());
+		return worklistTypesList;
 	}
 
 	private String requireConfigApartmentId(GenericHeader header) {
@@ -172,6 +213,7 @@ public class WorklistService {
 		return header.getApartmentId();
 	}
 
+	@Transactional
 	public Worklist createTransactionReviewWorklist(String transactionId, GenericHeader genericHeader) throws BusinessException {
 		LocalDateTime now = LocalDateTime.now();
 		String userId = genericHeader != null ? genericHeader.getUserId() : null;
@@ -182,25 +224,43 @@ public class WorklistService {
 		worklist.setStatus(SecuraConstants.WORKLIST_STATUS_PENDING);
 		worklist.setReferenceId(transactionId);
 		worklist.setFlatNo(genericHeader != null ? genericHeader.getFlatNo() : null);
-		if (transactionId.startsWith("EVNT")) {
-			worklist.setCurrentAssignee(profileServices.getProfileEntity("9658733181").getPrflId());
-		} else {
-			worklist.setCurrentAssignee(profileServices.getProfileEntity("dnadminusr").getPrflId());
-		}
+//		if (transactionId.startsWith("EVNT")) {
+//			worklist.setCurrentAssignee(profileServices.getProfileEntity("9658733181").getPrflId());
+//		} else {
+//			worklist.setCurrentAssignee(profileServices.getProfileEntity("dnadminusr").getPrflId());
+//		}
+//		
 		worklist.setCreatUsrId(userId);
 		worklist.setCreatTs(now);
 		worklist.setLstUpdtTs(now);
 		worklist.setLstUpdtUsrId(userId);
 		worklist.setWorklistAssignmentFlow(genericService.toJson(List.of(buildAssignmentFlow(userId, now))));
+		assignWorkList(worklist);
 		return worklistRepository.save(worklist);
+	}
+	
+	public void assignWorkList(Worklist worklist) {
+		SecuraWorkListConfig config = workListConfigRepository.findById(new SecuraWorkListConfigId(worklist.getApartmentId(), worklist.getWorklistType().replace(" ", "_")))
+				.orElseThrow(() -> new EntityNotFoundException("Worklist configuration not found"));
+		List<Object> storedProfiles = config.getAssignedProfilesList();
+		List<String>assignedProfileIds=storedProfiles.stream().map(String.class::cast).collect(Collectors.toList());
+		List<SecuraWorkListAssigned> securaassingedUserList= new ArrayList<>();
+		for(String profiles: assignedProfileIds) {
+			SecuraWorkListAssigned securaWorkListAssigned= new SecuraWorkListAssigned();
+			securaWorkListAssigned.setApartmentId(worklist.getApartmentId());
+			securaWorkListAssigned.setWorklistId(worklist.getWorklistId());
+			securaWorkListAssigned.setProfileId(profiles);
+			securaassingedUserList.add(securaWorkListAssigned);
+		}
+		securaWorkListAssignedRepository.saveAll(securaassingedUserList);
 	}
 
 	public GetWorkListsResponse getWorkLists(GetWorkListsRequest request) {
 		GetWorkListsResponse response = new GetWorkListsResponse();
-		List<Worklist> worklists = new ArrayList<>();
+		List<Worklist> mergedList = new ArrayList<>();
 		String worklistId = request != null ? request.getWorklistId() : null;
 		if (worklistId != null && !worklistId.isBlank()) {
-			worklistRepository.findById(worklistId).ifPresent(worklists::add);
+			worklistRepository.findById(worklistId).ifPresent(mergedList::add);
 		} else {
 			String apartmentId = request != null && request.getGenericHeader() != null
 					? request.getGenericHeader().getApartmentId()
@@ -208,10 +268,24 @@ public class WorklistService {
 			String userId = request != null && request.getGenericHeader() != null
 					? request.getGenericHeader().getUserId()
 					: null;
-			worklists = worklistRepository.findByApartmentIdAndCurrentAssignee(apartmentId, userId);
+			List<Worklist> worklists = worklistRepository.findByApartmentIdAndCurrentAssignee(apartmentId, userId);
+			List<SecuraWorkListAssigned> assignedWorkLists=securaWorkListAssignedRepository.findByProfileIdAndApartmentId(userId,apartmentId);
+			List<String> workListIdList=assignedWorkLists.stream().map(wrk->wrk.getWorklistId()).collect(Collectors.toList());
+			List<Worklist> assignedWorklists = worklistRepository.findAllById(workListIdList);
+			 mergedList = Stream.concat(worklists.stream(), assignedWorklists.stream())
+			        .collect(Collectors.toMap(
+			                Worklist::getWorklistId,
+			                w -> w,
+			                (existing, replacement) -> existing, // keeps the first occurrence on duplicate
+			                LinkedHashMap::new                   // preserves insertion order
+			        ))
+			        .values()
+			        .stream()
+			        .collect(Collectors.toList());
+			
 		}
-		response.setWorklists(worklists);
-		if (worklists.isEmpty()) {
+		response.setWorklists(mergedList);
+		if (mergedList.isEmpty()) {
 			response.setMessage(NO_WORKLISTS_FOUND_MESSAGE);
 			response.setMessageCode(NO_WORKLISTS_FOUND_MESSAGE_CODE);
 		} else {
@@ -232,7 +306,7 @@ public class WorklistService {
 		}
 	}
 
-	public GenericResponse actionTransactionReviewWorkList(ActionTransactionReviewWorkListRequest request) {
+	public GenericResponse actionTransactionReviewWorkList(ActionTransactionReviewWorkListRequest request) throws BusinessException {
 		GenericResponse response = new GenericResponse();
 		Worklist worklist = worklistRepository.findById(request.getWorklistId())
 				.orElseThrow(() -> new EntityNotFoundException("Worklist not found"));
@@ -240,6 +314,10 @@ public class WorklistService {
 			response.setMessage(ErrorMessage.ERR_MESSAGE_52);
 			response.setMessageCode(ErrorMessageCode.ERR_MESSAGE_52);
 			return response;
+		}
+		
+		if(!worklist.getStatus().equalsIgnoreCase(SecuraConstants.WORKLIST_STATUS_PENDING)) {
+			throw new BusinessException(ErrorMessage.ERR_MESSAGE_73, ErrorMessageCode.ERR_MESSAGE_01);
 		}
 		Transaction transaction = transactionRepository
 				.findByAprmntIdAndTrnscId(worklist.getApartmentId(), worklist.getReferenceId())
@@ -295,6 +373,8 @@ public class WorklistService {
 		worklist.setStatus(SecuraConstants.WORKLIST_STATUS_COMPLETE);
 		worklist.setLstUpdtTs(LocalDateTime.now());
 		worklist.setLstUpdtUsrId(request.getGenericHeader() != null ? request.getGenericHeader().getUserId() : null);
+		worklist.setCurrentAssignee(request.getGenericHeader() != null ? request.getGenericHeader().getUserId() : null);
+		securaWorkListAssignedRepository.deleteByWorklistIdAndApartmentId(worklist.getWorklistId(),worklist.getApartmentId());
 		worklistRepository.save(worklist);
 
 		response.setMessage(ACTION_SUCCESS_MESSAGE);
@@ -353,7 +433,7 @@ public class WorklistService {
 				new TransDueDetailsEntityId(transaction.getTrnscId(), apartmentId, transaction.getDueDetails()));
 	}
 
-	private void processApprovedTransactionDue(Worklist worklist, Transaction transaction,GenericHeader genericHeader) {
+	private void processApprovedTransactionDue(Worklist worklist, Transaction transaction,GenericHeader genericHeader) throws BusinessException {
 		if (transaction == null || !hasText(transaction.getDueDetails())) {
 			return;
 		}
@@ -404,7 +484,7 @@ public class WorklistService {
 		
 	}
 
-	public void removeOtherPendingWorklistForSameDue(Transaction transaction, GenericHeader genericHeader) {
+	public void removeOtherPendingWorklistForSameDue(Transaction transaction, GenericHeader genericHeader) throws BusinessException {
 		List<Transaction>tranasactionList=transactionRepository.findByPymntIdAndAprmntIdAndDueDetailsAndFlatId(transaction.getPymntId(), transaction.getAprmntId(),transaction.getDueDetails(),transaction.getFlatId());
 		List<String>worklistIds=tranasactionList.stream().filter(trn->trn.getTrnsStatus().equalsIgnoreCase(SecuraConstants.TRANSACTION_STATUS_PENDING)).map(trn->trn.getWorkListId()).collect(Collectors.toList());
 	    

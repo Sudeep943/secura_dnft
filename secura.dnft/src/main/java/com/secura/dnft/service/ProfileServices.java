@@ -135,11 +135,11 @@ public class ProfileServices implements ProfileService {
 
 	public CreateProfileResponse createProfile(CreateProfileRequest request) {
 		CreateProfileResponse response = new CreateProfileResponse();
-		response.setHeader(request.getHeader());
+		response.setHeader(request.getGenericHeader());
 		try {
 			/// validation
 			boolean exits = profileValidation.validateOwnerTenantExits(request.getProfileFlatNo(),
-					request.getHeader().getApartmentId(), request.getProfileType());
+					request.getGenericHeader().getApartmentId(), request.getProfileType());
 
 			if (exits && null == request.getAddToExistingProfileType()) {
 				throw new BusinessException(
@@ -149,7 +149,7 @@ public class ProfileServices implements ProfileService {
 			String profileId = createProfileId();
 			List<ProfileAccountDetails> accontDetailsList = new ArrayList<>();
 			ProfileAccountDetails accountDetails = new ProfileAccountDetails();
-			accountDetails.setApartmentId(request.getHeader().getApartmentId());
+			accountDetails.setApartmentId(request.getGenericHeader().getApartmentId());
 			accountDetails.setApartmentName(profileId);
 			Map<String,List<String>> flatDetailsMap = new HashMap<>();
 			//List<String> flatIds = new ArrayList<>();
@@ -180,7 +180,7 @@ public class ProfileServices implements ProfileService {
 			//accountDetails.setFlatId(flatIds);
 			accountDetails.setPosition(request.getProfilePosition());
 			//accountDetails.setProfileType(request.getProfileType());
-			accountDetails.setRole("RL" + request.getHeader().getApartmentId() +"1");
+			accountDetails.setRole("RL" + request.getGenericHeader().getApartmentId() +"1");
 			accountDetails.setStatus(SecuraConstants.PROFILE_STATUS_ACTIVE);
 			accontDetailsList.add(accountDetails);
 			String name = genericService.toJson(request.getProfileName());
@@ -191,22 +191,22 @@ public class ProfileServices implements ProfileService {
 			profile.setPrflName(name);
 			profileRepository.save(profile);
 			if (request.getProfileType().equals(SecuraConstants.PROFILE_TYPE_OWNER)) {
-				createOwnerProfile(profileId, request.getAddToExistingProfileType(), exits,request.getProfileFlatNo(),request.getHeader());
+				createOwnerProfile(profileId, request.getAddToExistingProfileType(), exits,request.getProfileFlatNo(),request.getGenericHeader());
 			}
 			if (request.getProfileType().equals(SecuraConstants.PROFILE_TYPE_TENANT)) {
-                createTenantProfile(profileId, request.getAddToExistingProfileType(), exits,request.getProfileFlatNo(),request.getHeader());
+                createTenantProfile(profileId, request.getAddToExistingProfileType(), exits,request.getProfileFlatNo(),request.getGenericHeader());
 			}
 			response.setProfileId(profileId);
 			response.setMessage(SuccessMessage.SUCC_MESSAGE_09);
 			response.setMessageCode(SuccessMessageCode.SUCC_MESSAGE_09);
 		}
 		catch (BusinessException be) {
-			LOGGER.error("Error while creating profile for userId: {}", request.getHeader().getUserId(), be);
+			LOGGER.error("Error while creating profile for userId: {}", request.getGenericHeader().getUserId(), be);
 			response.setMessage(be.getErrorMessage().toUpperCase());
 			response.setMessageCode(be.getErrorMessageCode());
 		}
 		catch (Exception e) {
-			LOGGER.error("Error while creating profile for userId: {}", request.getHeader().getUserId(), e);
+			LOGGER.error("Error while creating profile for userId: {}", request.getGenericHeader().getUserId(), e);
 			response.setMessage(ErrorMessage.ERR_MESSAGE_25);
 			response.setMessageCode(ErrorMessageCode.ERR_MESSAGE_25);
 		}

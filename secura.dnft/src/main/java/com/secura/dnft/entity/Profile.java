@@ -242,7 +242,7 @@ public class Profile {
         //this.prfl_access
         this.profileKind=request.getProfileKind();
         this.prflEmailAdrss = request.getContact().getEmailId();
-        this.creat_usr_id =request.getHeader().getUserId();
+        this.creat_usr_id =request.getGenericHeader().getUserId();
         if(request.getProfileDob() != null) {
             this.prflDob = request.getProfileDob()
             		.toLocalDate().atStartOfDay();

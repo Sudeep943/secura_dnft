@@ -23,6 +23,13 @@ public interface SecuraConstants {
 	public final String WORKLIST_ASSIGNMENT_STATUS_TRANSFERRED="TRANSFERRED" ;
 	public final String WORKLIST_ASSIGNMENT_STATUS_TRANSFERED=WORKLIST_ASSIGNMENT_STATUS_TRANSFERRED ;
 	public final String WORKLIST_TYPE_TRANSACTION_REVIEW="TRANSACTION REVIEW" ;
+	public final String WORKLIST_TYPE_BOOKING_REVIEW="BOOKING REVIEW" ;
+	public final String WORKLIST_TYPE_TICKET_REVIEW="TICKET REVIEW" ;
+	public final String WORKLIST_TYPE_VENDOR_REVIEW="VENDOR REVIEW" ;
+	public final String WORKLIST_TYPE_TENANT_REVIEW="TENANT REVIEW" ;
+	public final String WORKLIST_TYPE_EMPLOYEE_REVIEW="EMPLOYEE REVIEW" ;
+
+
 	
 	public final String WORKLIST_TYPE_BOOKING="BOOKING" ;
 	public final String WORKLIST_TYPE_PAYMENT="PAYMENT" ;
@@ -123,8 +130,6 @@ public interface SecuraConstants {
 	public final String DUE_STATUS_OVERDUE="OVERDUE" ;
 	public final String DUE_STATUS_ACTIVE="ACTIVE" ;
 	public final String FLAT_AREA_ALL="All" ;
-
-
 
 
 }

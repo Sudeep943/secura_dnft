@@ -69,6 +69,7 @@ public interface SuccessMessageCode {
 	public final String SUCC_MESSAGE_65="SUCC_MESSAGE_65" ;
 	public final String SUCC_MESSAGE_66="SUCC_MESSAGE_66" ;
 	public final String SUCC_MESSAGE_67="SUCC_MESSAGE_67" ;
+	public final String SUCC_MESSAGE_68="SUCC_MESSAGE_68" ;
 
 
 

@@ -67,7 +67,7 @@ public interface SuccessMessage {
 	public final String SUCC_MESSAGE_65="No Payment Details Found" ;
 	public final String SUCC_MESSAGE_66="Login Successful" ;
 	public final String SUCC_MESSAGE_67="SignOut Successful" ;
-
+	public final String SUCC_MESSAGE_68="Worklist assigned profiles fetched successfully";
 
 	
 

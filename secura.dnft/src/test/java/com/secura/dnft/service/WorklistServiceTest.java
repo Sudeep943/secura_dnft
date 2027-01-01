@@ -132,7 +132,7 @@ class WorklistServiceTest {
 	}
 
 	@Test
-	void actionTransactionReviewWorkList_shouldReturnErrorForInvalidType() {
+	void actionTransactionReviewWorkList_shouldReturnErrorForInvalidType() throws BusinessException {
 		ActionTransactionReviewWorkListRequest request = new ActionTransactionReviewWorkListRequest();
 		request.setWorklistId("WL-3");
 		Worklist worklist = new Worklist();
@@ -148,7 +148,7 @@ class WorklistServiceTest {
 	}
 
 	@Test
-	void actionTransactionReviewWorkList_shouldApproveTransactionAndCompleteWorklist() {
+	void actionTransactionReviewWorkList_shouldApproveTransactionAndCompleteWorklist() throws BusinessException {
 		ActionTransactionReviewWorkListRequest request = new ActionTransactionReviewWorkListRequest();
 		request.setWorklistId("WL-4");
 		request.setAction(SecuraConstants.ACTION_APPROVE);
@@ -186,7 +186,7 @@ class WorklistServiceTest {
 	}
 
 	@Test
-	void actionTransactionReviewWorkList_shouldBlockApprovalWhenFlatNotApplicableForDue() {
+	void actionTransactionReviewWorkList_shouldBlockApprovalWhenFlatNotApplicableForDue() throws BusinessException {
 		ActionTransactionReviewWorkListRequest request = new ActionTransactionReviewWorkListRequest();
 		request.setWorklistId("WL-4A");
 		request.setAction(SecuraConstants.ACTION_APPROVE);
@@ -227,7 +227,7 @@ class WorklistServiceTest {
 	}
 
 	@Test
-	void actionTransactionReviewWorkList_shouldBlockApprovalWhenFlatAlreadyPaidForDue() {
+	void actionTransactionReviewWorkList_shouldBlockApprovalWhenFlatAlreadyPaidForDue() throws BusinessException {
 		ActionTransactionReviewWorkListRequest request = new ActionTransactionReviewWorkListRequest();
 		request.setWorklistId("WL-4B");
 		request.setAction(SecuraConstants.ACTION_APPROVE);
@@ -267,7 +267,7 @@ class WorklistServiceTest {
 	}
 
 	@Test
-	void actionTransactionReviewWorkList_shouldRemovePendingDueOnApproveWhenAmountMatches() {
+	void actionTransactionReviewWorkList_shouldRemovePendingDueOnApproveWhenAmountMatches() throws BusinessException {
 		ActionTransactionReviewWorkListRequest request = new ActionTransactionReviewWorkListRequest();
 		request.setWorklistId("WL-5");
 		request.setAction(SecuraConstants.ACTION_APPROVE);
@@ -325,7 +325,7 @@ class WorklistServiceTest {
 	}
 
 	@Test
-	void actionTransactionReviewWorkList_shouldAddFlatToPaymentPaidFlatsWhenNoDuesRemainForPayment() {
+	void actionTransactionReviewWorkList_shouldAddFlatToPaymentPaidFlatsWhenNoDuesRemainForPayment() throws BusinessException {
 		ActionTransactionReviewWorkListRequest request = new ActionTransactionReviewWorkListRequest();
 		request.setWorklistId("WL-6");
 		request.setAction(SecuraConstants.ACTION_APPROVE);
@@ -382,7 +382,7 @@ class WorklistServiceTest {
 	}
 
 	@Test
-	void actionTransactionReviewWorkList_shouldUpdateRelatedCoveredDuesForApprovedTransaction() {
+	void actionTransactionReviewWorkList_shouldUpdateRelatedCoveredDuesForApprovedTransaction() throws BusinessException {
 		ActionTransactionReviewWorkListRequest request = new ActionTransactionReviewWorkListRequest();
 		request.setWorklistId("WL-7");
 		request.setAction(SecuraConstants.ACTION_APPROVE);
@@ -465,7 +465,7 @@ class WorklistServiceTest {
 	}
 
 	@Test
-	void actionTransactionReviewWorkList_shouldHandlePerSqftRelatedDuesFlatAreaMatch() {
+	void actionTransactionReviewWorkList_shouldHandlePerSqftRelatedDuesFlatAreaMatch() throws BusinessException {
 		ActionTransactionReviewWorkListRequest request = new ActionTransactionReviewWorkListRequest();
 		request.setWorklistId("WL-8");
 		request.setAction(SecuraConstants.ACTION_APPROVE);
@@ -570,7 +570,7 @@ class WorklistServiceTest {
 	}
 
 	@Test
-	void actionTransactionReviewWorkList_shouldDeleteTransDueDetailsOnReject() {
+	void actionTransactionReviewWorkList_shouldDeleteTransDueDetailsOnReject() throws BusinessException {
 		ActionTransactionReviewWorkListRequest request = new ActionTransactionReviewWorkListRequest();
 		request.setWorklistId("WL-9");
 		request.setAction(SecuraConstants.ACTION_REJECT);

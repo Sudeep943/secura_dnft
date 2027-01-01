@@ -23,6 +23,7 @@ import com.secura.dnft.entity.Transaction;
 import com.secura.dnft.generic.bean.SecuraConstants;
 import com.secura.dnft.request.response.ActionTransactionReviewWorkListRequest;
 import com.secura.dnft.request.response.GenericHeader;
+import com.secura.dnft.security.BusinessException;
 import com.secura.dnft.service.WorklistService;
 
 import jakarta.transaction.Transactional;
@@ -165,7 +166,12 @@ public void createMissingTransDueDetails(String transacId) {
         	 actionTransactionReviewWorkListRequest.setGenericHeader(genericHeader);
         	 actionTransactionReviewWorkListRequest.setWorklistId(transaction.getWorkListId());
         	 if(!transaction.getTrnsStatus().equalsIgnoreCase(SecuraConstants.TRANSACTION_STATUS_SUCCESS)) {
-        	 worklistService.actionTransactionReviewWorkList(actionTransactionReviewWorkListRequest);
+        	 try {
+				worklistService.actionTransactionReviewWorkList(actionTransactionReviewWorkListRequest);
+			} catch (BusinessException e) {
+				// TODO Auto-generated catch block
+				e.printStackTrace();
+			}
         	 LOGGER.info(
           			"Worklist rejected for Transaction Id: {} , Flat:{} Status: {},Trans Amount: {}, Due Amount:{} ",
           			transaction.getTrnscId(),transaction.getFlatId(),transaction.getTrnsStatus(), transaction.getTrnsAmt(), dueAmountDetails.getTotalAmount());

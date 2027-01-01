@@ -11,9 +11,10 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.secura.dnft.entity.SecuraLoginLog;
+import com.secura.dnft.entity.SecuraLoginLogId;
 
 @Repository
-public interface SecuraLoginLogRepository extends JpaRepository<SecuraLoginLog, String> {
+public interface SecuraLoginLogRepository extends JpaRepository<SecuraLoginLog, SecuraLoginLogId> {
 	
 	Optional<SecuraLoginLog> findByRefreshToken(String refreshToken);
 

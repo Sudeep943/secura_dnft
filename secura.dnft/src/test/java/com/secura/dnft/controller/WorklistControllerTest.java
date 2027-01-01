@@ -17,6 +17,7 @@ import com.secura.dnft.request.response.ActionTransactionReviewWorkListRequest;
 import com.secura.dnft.request.response.GenericResponse;
 import com.secura.dnft.request.response.GetWorkListsRequest;
 import com.secura.dnft.request.response.GetWorkListsResponse;
+import com.secura.dnft.security.BusinessException;
 import com.secura.dnft.service.WorklistService;
 
 @ExtendWith(MockitoExtension.class)
@@ -59,7 +60,12 @@ class WorklistControllerTest {
 		GenericResponse expected = new GenericResponse();
 		expected.setMessage("ok");
 		expected.setMessageCode("CODE");
-		when(worklistService.actionTransactionReviewWorkList(request)).thenReturn(expected);
+		try {
+			when(worklistService.actionTransactionReviewWorkList(request)).thenReturn(expected);
+		} catch (BusinessException e) {
+			// TODO Auto-generated catch block
+			e.printStackTrace();
+		}
 
 		GenericResponse actual = worklistController.actionTransactionReviewWorkList(request);
 
@@ -69,7 +75,12 @@ class WorklistControllerTest {
 	@Test
 	void actionTransactionReviewWorkList_shouldReturnGenericErrorWhenServiceThrows() {
 		ActionTransactionReviewWorkListRequest request = new ActionTransactionReviewWorkListRequest();
-		when(worklistService.actionTransactionReviewWorkList(request)).thenThrow(new RuntimeException("boom"));
+		try {
+			when(worklistService.actionTransactionReviewWorkList(request)).thenThrow(new RuntimeException("boom"));
+		} catch (BusinessException e) {
+			// TODO Auto-generated catch block
+			e.printStackTrace();
+		}
 
 		GenericResponse actual = worklistController.actionTransactionReviewWorkList(request);
 

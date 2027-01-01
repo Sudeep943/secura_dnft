@@ -15,8 +15,6 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
-@Getter
-@Setter
 @Entity
 @Table(name = "secura_worklist_config")
 @IdClass(SecuraWorkListConfigId.class)
@@ -42,4 +40,55 @@ public class SecuraWorkListConfig {
 
     @Column(name = "lst_updt_usr")
     private String lastUpdatedBy;
+
+	public String getApartmentId() {
+		return apartmentId;
+	}
+
+	public void setApartmentId(String apartmentId) {
+		this.apartmentId = apartmentId;
+	}
+
+	public String getWorklistType() {
+		return worklistType;
+	}
+
+	public void setWorklistType(String worklistType) {
+		this.worklistType = worklistType;
+	}
+
+	public List<Object> getAssignedProfilesList() {
+		return assignedProfilesList;
+	}
+
+	public void setAssignedProfilesList(List<Object> assignedProfilesList) {
+		this.assignedProfilesList = assignedProfilesList;
+	}
+
+	public String getDescription() {
+		return description;
+	}
+
+	public void setDescription(String description) {
+		this.description = description;
+	}
+
+	public LocalDateTime getLastUpdatedAt() {
+		return lastUpdatedAt;
+	}
+
+	public void setLastUpdatedAt(LocalDateTime lastUpdatedAt) {
+		this.lastUpdatedAt = lastUpdatedAt;
+	}
+
+	public String getLastUpdatedBy() {
+		return lastUpdatedBy;
+	}
+
+	public void setLastUpdatedBy(String lastUpdatedBy) {
+		this.lastUpdatedBy = lastUpdatedBy;
+	}
+
+
+
 }
