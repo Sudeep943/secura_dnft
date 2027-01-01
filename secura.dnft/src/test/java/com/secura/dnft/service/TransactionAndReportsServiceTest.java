@@ -1,6 +1,7 @@
 package com.secura.dnft.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,9 @@ import com.secura.dnft.request.response.Defaulter;
 import com.secura.dnft.request.response.GenericHeader;
 import com.secura.dnft.request.response.GetDefaulterRequest;
 import com.secura.dnft.request.response.GetDefaulterResponse;
+import com.secura.dnft.request.response.GetDueAmountForFlatRequest;
+import com.secura.dnft.request.response.GetDueAmountForFlatResponse;
+import com.secura.dnft.request.response.PaymentDetail;
 import com.secura.dnft.request.response.GetPaymentUtilDetailsResponse;
 import com.secura.dnft.request.response.GetTransactionRequest;
 import com.secura.dnft.request.response.GetTransactionResponse;
@@ -75,6 +80,9 @@ class TransactionAndReportsServiceTest {
 
 	@Mock
 	private PaymentUtilService paymentUtilService;
+
+	@Mock
+	private FlatServices flatServices;
 
 	@InjectMocks
 	private TransactionAndReportsService transactionAndReportsService;
@@ -789,6 +797,96 @@ class TransactionAndReportsServiceTest {
 		due.setApplicableFlats(applicableFlats);
 		due.setPaidFlats(paidFlats);
 		due.setPaymentName("Maintenance");
+		return due;
+	}
+
+	@Test
+	void getDefaulterForPaymentId_shouldTotalEveryOverdueDueOfTheFlat() {
+		GetDefaulterRequest request = new GetDefaulterRequest();
+		GenericHeader header = new GenericHeader();
+		header.setApartmentId("APR-1");
+		request.setGenericHeader(header);
+		request.setPaymentId(List.of("PAY-1"));
+
+		LocalDate first = LocalDate.now().minusMonths(2);
+		LocalDate second = LocalDate.now().minusMonths(1);
+		Flat flat = new Flat();
+		flat.setFlatNo("F-101");
+		flat.setFlatArea("1200");
+		flat.setFlatPndngPaymntLst("PENDING");
+		flat.setFlatOwnerList("OWNERS");
+
+		Transaction transaction = new Transaction();
+		transaction.setFlatId("F-101");
+		transaction.setTrnsAmt("75");
+		transaction.setDueDetails("D0_MONTHLY_ALL_2020-01-05");
+
+		when(paymentRepository.findByPaymentIdAndAprmtId("PAY-1", "APR-1")).thenReturn(List.of(
+				buildPayment("PAY-1", "Maintenance", "PER_HEAD", SecuraConstants.PAYMENT_STATUS_ACTIVE, "MANDATORY")));
+		when(flatRepository.findByAprmntId("APR-1")).thenReturn(List.of(flat));
+		when(dueAmountDetailsRepository.findByPaymentId("PAY-1"))
+				.thenReturn(List.of(buildOverdueDue("D1", first), buildOverdueDue("D2", second),
+						buildOverdueDue("D3", LocalDate.now())));
+		when(transactionRepository.findByAprmntIdAndPymntIdAndTrnsStatus("APR-1", "PAY-1", "SUCCESS"))
+				.thenReturn(List.of(transaction));
+		when(genericService.fromJson(eq("PENDING"), any(TypeReference.class)))
+				.thenReturn(List.of("D1_MONTHLY_ALL_" + first, "D2_MONTHLY_ALL_" + second,
+						"D3_MONTHLY_ALL_" + LocalDate.now()));
+		when(genericService.fromJson(eq("OWNERS"), any(TypeReference.class))).thenReturn(List.of("P1", "P2"));
+		Profile firstOwner = new Profile();
+		firstOwner.setPrflPhoneNo("111");
+		Profile secondOwner = new Profile();
+		secondOwner.setPrflPhoneNo("222");
+		when(profileRepository.findById("P1")).thenReturn(Optional.of(firstOwner));
+		when(profileRepository.findById("P2")).thenReturn(Optional.of(secondOwner));
+		when(flatServices.getDueDetailsAsTransactionDate(any())).thenAnswer(invocation -> {
+			GetDueAmountForFlatRequest dueRequest = invocation.getArgument(0);
+			DueAmountDetailsEntity calculated = new DueAmountDetailsEntity();
+			calculated.setTotalAmount("110");
+			calculated.setFineAmount("10");
+			GetDueAmountForFlatResponse dueResponse = new GetDueAmountForFlatResponse();
+			dueResponse.setDueDetails(Map.of(new PaymentDetail(), List.of(calculated)));
+			assertEquals(LocalDate.now(), dueRequest.getTransactionDate());
+			return dueResponse;
+		});
+
+		GetDefaulterResponse response = transactionAndReportsService.getDefaulterForPaymentId(request);
+
+		assertEquals(SuccessMessageCode.SUCC_MESSAGE_45, response.getMessageCode());
+		assertNull(response.getGenericHeader());
+		assertEquals(1, response.getTotalDefaulters());
+		assertEquals("75", response.getTotalMoneyCollected());
+		assertEquals("220", response.getTotalExpectedToBeCollect());
+		Defaulter defaulter = response.getDefaulterList().get(0);
+		assertEquals("111,222", defaulter.getPhoneNumber());
+		DefaultPayment defaultPayment = defaulter.getDefaultPaymentList().get(0);
+		assertEquals("220", defaultPayment.getAmountTobePaid());
+		assertEquals("20", defaultPayment.getPenalty());
+		assertEquals(second, defaultPayment.getLastDueDate());
+		assertEquals(LocalDate.of(2020, 1, 5), defaultPayment.getLastDueDatePaid());
+	}
+
+	@Test
+	void getDefaulterForPaymentId_shouldRejectMultiplePaymentIds() {
+		GetDefaulterRequest request = new GetDefaulterRequest();
+		GenericHeader header = new GenericHeader();
+		header.setApartmentId("APR-1");
+		request.setGenericHeader(header);
+		request.setPaymentId(List.of("PAY-1", "PAY-2"));
+
+		GetDefaulterResponse response = transactionAndReportsService.getDefaulterForPaymentId(request);
+
+		assertEquals(ErrorMessageCode.ERR_MESSAGE_74, response.getMessageCode());
+	}
+
+	private DueAmountDetailsEntity buildOverdueDue(String dueId, LocalDate dueDate) {
+		DueAmountDetailsEntity due = new DueAmountDetailsEntity();
+		due.setAprmntId("APR-1");
+		due.setDueId(dueId);
+		due.setPaymentId("PAY-1");
+		due.setCollectionCycle("MONTHLY");
+		due.setFlatArea("ALL");
+		due.setDueDate(dueDate);
 		return due;
 	}
 

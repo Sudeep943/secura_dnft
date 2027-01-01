@@ -15,6 +15,16 @@ public class DefaultPayment {
 	private String penalty;
 	@JsonFormat(pattern = "d-MMM-yyyy")
 	private LocalDate lastDueDate;
+	@JsonFormat(pattern = "d-MMM-yyyy")
+	private LocalDate lastDueDatePaid;
+
+	public LocalDate getLastDueDatePaid() {
+		return lastDueDatePaid;
+	}
+
+	public void setLastDueDatePaid(LocalDate lastDueDatePaid) {
+		this.lastDueDatePaid = lastDueDatePaid;
+	}
 
 	public String getPaymentId() {
 		return paymentId;

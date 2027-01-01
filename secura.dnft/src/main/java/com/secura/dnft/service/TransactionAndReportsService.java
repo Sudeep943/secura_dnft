@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -24,11 +25,17 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import javax.imageio.ImageIO;
+
+import jakarta.annotation.PreDestroy;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -74,6 +81,8 @@ import com.secura.dnft.request.response.GetBankDetailsRequest;
 import com.secura.dnft.request.response.GetBankDetailsResponse;
 import com.secura.dnft.request.response.GetDefaulterRequest;
 import com.secura.dnft.request.response.GetDefaulterResponse;
+import com.secura.dnft.request.response.GetDueAmountForFlatRequest;
+import com.secura.dnft.request.response.GetDueAmountForFlatResponse;
 import com.secura.dnft.request.response.GetOwnerRequest;
 import com.secura.dnft.request.response.GetOwnerResponse;
 import com.secura.dnft.request.response.GetPaymentDetailsRequest;
@@ -142,6 +151,12 @@ public class TransactionAndReportsService {
 
 	@Value("${transaction.chunk}")
 	private Integer transactionChunkSize;
+
+	@Autowired
+	FlatServices flatServices;
+
+	// Kept below the default DB connection pool size so other requests are not starved
+	private final ExecutorService defaulterExecutor = Executors.newFixedThreadPool(5);
 
 	Logger logger = LoggerFactory.getLogger(this.getClass());
 
@@ -313,6 +328,182 @@ public class TransactionAndReportsService {
 		updateDefaulterTotals(response, apartmentId, requestedPaymentIds);
 		markDefaulterResponseSuccess(response);
 		return response;
+	}
+
+	public GetDefaulterResponse getDefaulterForPaymentId(GetDefaulterRequest request) {
+		GetDefaulterResponse response = initializeDefaulterResponse(request);
+		response.setGenericHeader(null);
+		GenericHeader header = request != null ? request.getGenericHeader() : null;
+		String apartmentId = header != null ? header.getApartmentId() : null;
+		if (!hasText(apartmentId)) {
+			LOGGER.warn("getDefaulterForPaymentId: apartmentId is missing");
+			return markDefaulterResponseError(response, ErrorMessage.ERR_MESSAGE_05, ErrorMessageCode.ERR_MESSAGE_05);
+		}
+		List<String> paymentIds = request.getPaymentId();
+		if (paymentIds == null || paymentIds.size() != 1 || !hasText(paymentIds.get(0))) {
+			LOGGER.warn("getDefaulterForPaymentId: exactly one paymentId is required, received={}", paymentIds);
+			return markDefaulterResponseError(response, ErrorMessage.ERR_MESSAGE_74, ErrorMessageCode.ERR_MESSAGE_74);
+		}
+		String paymentId = paymentIds.get(0).trim();
+
+		try {
+			List<PaymentEntity> paymentEntities = paymentRepository.findByPaymentIdAndAprmtId(paymentId, apartmentId);
+			if (paymentEntities == null || paymentEntities.isEmpty()) {
+				LOGGER.error("getDefaulterForPaymentId: payment not found, apartmentId={}, paymentId={}", apartmentId,
+						paymentId);
+				return markDefaulterResponseError(response, ErrorMessage.ERR_MESSAGE_75,
+						ErrorMessageCode.ERR_MESSAGE_75);
+			}
+			PaymentEntity payment = paymentEntities.get(0);
+			List<Flat> flats = flatRepository.findByAprmntId(apartmentId);
+
+			// Keyed the same way as the entries of flat_pndng_paymnt_lst: dueId_cycle_flatArea_dueDate
+			Map<String, DueAmountDetailsEntity> overdueDues = dueAmountDetailsRepository.findByPaymentId(paymentId)
+					.stream().filter(this::isOverdueDue).filter(due -> apartmentId.equals(due.getAprmntId()))
+					.collect(Collectors.toMap(this::buildPendingDueKey, due -> due, (first, second) -> first,
+							LinkedHashMap::new));
+
+			List<Transaction> transactions = transactionRepository.findByAprmntIdAndPymntIdAndTrnsStatus(apartmentId,
+					paymentId, TRNS_STATUS_SUCCESS);
+
+			Map<String, Flat> flatsById = new LinkedHashMap<>();
+			Map<String, List<String>> overdueFlatMap = new LinkedHashMap<>();
+			for (Flat flat : flats) {
+				List<String> overdueKeys = parseStringList(flat.getFlatPndngPaymntLst()).stream()
+						.filter(overdueDues::containsKey).distinct().collect(Collectors.toList());
+				if (!overdueKeys.isEmpty()) {
+					flatsById.put(flat.getFlatNo(), flat);
+					overdueFlatMap.put(flat.getFlatNo(), overdueKeys);
+				}
+			}
+
+			List<CompletableFuture<Defaulter>> futures = overdueFlatMap.entrySet().stream()
+					.map(entry -> CompletableFuture.supplyAsync(() -> createDefaulter(header, flatsById.get(entry.getKey()),
+							entry.getValue(), payment, overdueDues, transactions), defaulterExecutor))
+					.collect(Collectors.toList());
+			// Flats whose dues the calculator drops (e.g. a closed optional payment) have nothing to pay
+			List<Defaulter> defaulters = futures.stream().map(CompletableFuture::join).filter(Objects::nonNull)
+					.collect(Collectors.toList());
+
+			response.setDefaulterList(defaulters);
+			response.setTotalDefaulters(defaulters.size());
+			response.setTotalMoneyCollected(formatAmount(sumTransactionAmounts(transactions)));
+			response.setTotalExpectedToBeCollect(formatAmount(defaulters.stream()
+					.flatMap(defaulter -> defaulter.getDefaultPaymentList().stream())
+					.map(defaultPayment -> parseBigDecimal(defaultPayment.getAmountTobePaid()))
+					.reduce(BigDecimal.ZERO, BigDecimal::add)));
+			markDefaulterResponseSuccess(response);
+		} catch (RuntimeException exception) {
+			LOGGER.error("getDefaulterForPaymentId failed: apartmentId={}, paymentId={}", apartmentId, paymentId,
+					exception);
+			return markDefaulterResponseError(response, ErrorMessage.ERR_MESSAGE_76, ErrorMessageCode.ERR_MESSAGE_76);
+		}
+		return response;
+	}
+
+	private Defaulter createDefaulter(GenericHeader header, Flat flat, List<String> overdueKeys, PaymentEntity payment,
+			Map<String, DueAmountDetailsEntity> overdueDues, List<Transaction> transactions) {
+		String flatId = flat.getFlatNo();
+		BigDecimal amountToBePaid = BigDecimal.ZERO;
+		BigDecimal penalty = BigDecimal.ZERO;
+		LocalDate lastDueDate = null;
+		boolean payable = false;
+		for (String overdueKey : overdueKeys) {
+			DueAmountDetailsEntity overdueDue = overdueDues.get(overdueKey);
+			GetDueAmountForFlatRequest dueRequest = new GetDueAmountForFlatRequest();
+			dueRequest.setGenericHeader(header);
+			dueRequest.setFlatId(flatId);
+			dueRequest.setTransactionDate(LocalDate.now());
+			dueRequest.setSpecificDue(overdueDue);
+
+			GetDueAmountForFlatResponse dueResponse = flatServices.getDueDetailsAsTransactionDate(dueRequest);
+			if (dueResponse == null || dueResponse.getDueDetails() == null) {
+				throw new IllegalStateException("Due calculation failed for flatId=" + flatId + ", due=" + overdueKey);
+			}
+			Optional<DueAmountDetailsEntity> calculatedDue = dueResponse.getDueDetails().values().stream()
+					.flatMap(List::stream).findFirst();
+			if (calculatedDue.isEmpty()) {
+				continue;
+			}
+			payable = true;
+			amountToBePaid = amountToBePaid.add(parseBigDecimal(calculatedDue.get().getTotalAmount()));
+			penalty = penalty.add(parseBigDecimal(calculatedDue.get().getFineAmount()));
+			if (lastDueDate == null || overdueDue.getDueDate().isAfter(lastDueDate)) {
+				lastDueDate = overdueDue.getDueDate();
+			}
+		}
+		if (!payable) {
+			return null;
+		}
+
+		List<Transaction> flatTransactions = transactions.stream()
+				.filter(transaction -> flatId.equalsIgnoreCase(transaction.getFlatId())).collect(Collectors.toList());
+		BigDecimal amountPaid = sumTransactionAmounts(flatTransactions);
+
+		DefaultPayment defaultPayment = new DefaultPayment();
+		defaultPayment.setPaymentId(payment.getPaymentId());
+		defaultPayment.setPaymentName(payment.getPaymentName());
+		defaultPayment.setPaymentCapita(formatDisplayValue(payment.getPaymentCapita()));
+		defaultPayment.setTotalDue(formatAmount(amountPaid.add(amountToBePaid)));
+		defaultPayment.setAmountPaid(formatAmount(amountPaid));
+		defaultPayment.setAmountTobePaid(formatAmount(amountToBePaid));
+		defaultPayment.setPenalty(formatAmount(penalty));
+		defaultPayment.setLastDueDate(lastDueDate);
+		defaultPayment.setLastDueDatePaid(flatTransactions.stream().map(Transaction::getDueDetails)
+				.map(this::parseDueDate).filter(Objects::nonNull).max(LocalDate::compareTo).orElse(null));
+
+		List<String> ownerIds = parseStringList(flat.getFlatOwnerList());
+		List<Profile> profiles = ownerIds.stream().map(profileRepository::findById).flatMap(Optional::stream)
+				.collect(Collectors.toList());
+
+		Defaulter defaulter = new Defaulter();
+		defaulter.setFlatId(flatId);
+		defaulter.setBuiltUpArea(flat.getFlatArea());
+		defaulter.setOwnerNames(ownerIds.stream()
+				.map(ownerId -> Name.toStringWithProfileID(ownerId, new Name(), profileRepository, genericService))
+				.collect(Collectors.toList()));
+		defaulter.setPhoneNumber(joinDistinct(profiles, Profile::getPrflPhoneNo));
+		defaulter.setEmailId(joinDistinct(profiles, Profile::getPrflEmailAdrss));
+		defaulter.setDefaultPaymentList(List.of(defaultPayment));
+		return defaulter;
+	}
+
+	private String buildPendingDueKey(DueAmountDetailsEntity due) {
+		return due.getDueId() + "_" + due.getCollectionCycle() + "_" + due.getFlatArea() + "_" + due.getDueDate();
+	}
+
+	private LocalDate parseDueDate(String pendingDueKey) {
+		if (!hasText(pendingDueKey)) {
+			return null;
+		}
+		try {
+			return LocalDate.parse(pendingDueKey.substring(pendingDueKey.lastIndexOf('_') + 1).trim());
+		} catch (DateTimeParseException exception) {
+			return null;
+		}
+	}
+
+	private BigDecimal sumTransactionAmounts(List<Transaction> transactions) {
+		return transactions.stream().map(Transaction::getTrnsAmt).map(this::parseBigDecimal).reduce(BigDecimal.ZERO,
+				BigDecimal::add);
+	}
+
+	private String joinDistinct(List<Profile> profiles, Function<Profile, String> field) {
+		String joined = profiles.stream().map(field).filter(this::hasText).map(String::trim).distinct()
+				.collect(Collectors.joining(","));
+		return joined.isEmpty() ? null : joined;
+	}
+
+	private GetDefaulterResponse markDefaulterResponseError(GetDefaulterResponse response, String message,
+			String messageCode) {
+		response.setMessage(message);
+		response.setMessageCode(messageCode);
+		return response;
+	}
+
+	@PreDestroy
+	void shutdownDefaulterExecutor() {
+		defaulterExecutor.shutdown();
 	}
 
 	private List<ReportPaymentData> buildDebitPaymentData(String aprmntId, LocalDateTime from, LocalDateTime to) {
